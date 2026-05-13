@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
+import hmac
 import json
 import sys
+from dataclasses import dataclass
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -27,7 +31,47 @@ from backend.dashboard_repository import (
     get_thesis,
     get_users,
 )
+from backend.settings import Settings, load_settings
 from backend.storage import connect_db, initialize_database, manual_bind_asset, suppress_asset
+
+
+LOCAL_BIND_HOSTS = {"127.0.0.1", "localhost", "::1", ""}
+
+
+@dataclass(frozen=True)
+class DashboardSecurityConfig:
+    auth_enabled: bool
+    username: str
+    password: str
+    public_mode: bool
+    allow_mutations: bool
+
+
+def host_is_local(host: str) -> bool:
+    return host.strip().lower() in LOCAL_BIND_HOSTS
+
+
+def build_security_config(settings: Settings, *, host: str) -> DashboardSecurityConfig:
+    public_bind = not host_is_local(host)
+    auth_enabled = bool(settings.dashboard_auth_password) or settings.dashboard_public_mode or public_bind
+    if auth_enabled and not settings.dashboard_auth_password:
+        raise ValueError(
+            "DASHBOARD_AUTH_PASSWORD is required when DASHBOARD_PUBLIC_MODE=true "
+            "or when binding the dashboard outside localhost."
+        )
+
+    if settings.dashboard_allow_mutations is None:
+        allow_mutations = not auth_enabled and not public_bind and not settings.dashboard_public_mode
+    else:
+        allow_mutations = settings.dashboard_allow_mutations
+
+    return DashboardSecurityConfig(
+        auth_enabled=auth_enabled,
+        username=settings.dashboard_auth_username,
+        password=settings.dashboard_auth_password,
+        public_mode=settings.dashboard_public_mode or public_bind,
+        allow_mutations=allow_mutations,
+    )
 
 
 HTML = """<!doctype html>
@@ -2067,8 +2111,76 @@ HTML = """<!doctype html>
 
 class DashboardHandler(BaseHTTPRequestHandler):
     server_version = "ResearchDashboard/0.1"
+    security_config = DashboardSecurityConfig(
+        auth_enabled=False,
+        username="admin",
+        password="",
+        public_mode=False,
+        allow_mutations=True,
+    )
+
+    def end_headers(self) -> None:
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "same-origin")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; "
+            "base-uri 'none'; "
+            "frame-ancestors 'none'; "
+            "form-action 'self'; "
+            "img-src 'self' data:; "
+            "font-src 'self' https://rsms.me; "
+            "style-src 'self' 'unsafe-inline' https://rsms.me; "
+            "script-src 'self' 'unsafe-inline'; "
+            "connect-src 'self'",
+        )
+        super().end_headers()
+
+    def _authorized(self) -> bool:
+        config = self.security_config
+        if not config.auth_enabled:
+            return True
+
+        scheme, _, token = self.headers.get("Authorization", "").partition(" ")
+        if scheme.lower() != "basic" or not token:
+            return False
+        try:
+            decoded = base64.b64decode(token, validate=True).decode("utf-8")
+        except (binascii.Error, ValueError, UnicodeDecodeError):
+            return False
+        username, separator, password = decoded.partition(":")
+        if not separator:
+            return False
+        return hmac.compare_digest(username, config.username) and hmac.compare_digest(password, config.password)
+
+    def _require_authorized(self) -> bool:
+        if self._authorized():
+            return True
+        payload = b"Authentication required."
+        self.send_response(HTTPStatus.UNAUTHORIZED)
+        self.send_header("WWW-Authenticate", 'Basic realm="Research Dashboard", charset="UTF-8"')
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+        return False
+
+    def _request_origin_allowed(self) -> bool:
+        origin = self.headers.get("Origin") or self.headers.get("Referer")
+        if not origin:
+            return True
+        parsed = urlparse(origin)
+        origin_host = parsed.netloc.lower()
+        request_host = self.headers.get("Host", "").lower()
+        return bool(origin_host) and origin_host == request_host
 
     def do_GET(self) -> None:
+        if not self._require_authorized():
+            return
         parsed = urlparse(self.path)
         if parsed.path == "/":
             self._send_html(HTML)
@@ -2079,6 +2191,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_error(HTTPStatus.NOT_FOUND)
 
     def do_POST(self) -> None:
+        if not self._require_authorized():
+            return
+        if not self.security_config.allow_mutations:
+            self._send_json(
+                {"error": "Dashboard write actions are disabled in this deployment."},
+                status=HTTPStatus.FORBIDDEN,
+            )
+            return
+        if not self._request_origin_allowed():
+            self._send_json({"error": "Cross-origin write request rejected."}, status=HTTPStatus.FORBIDDEN)
+            return
         parsed = urlparse(self.path)
         if parsed.path.startswith("/api/"):
             self._handle_post_api(parsed.path)
@@ -2147,7 +2270,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 else:
                     self.send_error(HTTPStatus.NOT_FOUND)
         except Exception as error:
-            self._send_json({"error": str(error)}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
+            self._send_server_error(error)
 
     def _handle_post_api(self, path: str) -> None:
         try:
@@ -2224,7 +2347,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 else:
                     self.send_error(HTTPStatus.NOT_FOUND)
         except Exception as error:
-            self._send_json({"error": str(error)}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
+            self._send_server_error(error)
 
     def _read_json_body(self) -> dict[str, object]:
         length = int(self.headers.get("Content-Length") or 0)
@@ -2240,6 +2363,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         payload = body.encode("utf-8")
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         self.wfile.write(payload)
@@ -2252,6 +2376,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         self.wfile.write(payload)
+
+    def _send_server_error(self, error: Exception) -> None:
+        print(f"dashboard error: {type(error).__name__}: {error}", flush=True)
+        message = "Internal server error" if self.security_config.public_mode else str(error)
+        self._send_json({"error": message}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
 
     def log_message(self, format: str, *args: object) -> None:
         print(f"{self.address_string()} - {format % args}")
@@ -2274,6 +2403,15 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    settings = load_settings()
+    try:
+        security_config = build_security_config(settings, host=args.host)
+    except ValueError as error:
+        print(f"Dashboard configuration error: {error}", file=sys.stderr)
+        return 2
+
+    DashboardHandler.security_config = security_config
+
     if args.log_file:
         log_path = Path(args.log_file)
         log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -2283,6 +2421,12 @@ def main() -> int:
 
     server = ThreadingHTTPServer((args.host, args.port), DashboardHandler)
     print(f"Serving dashboard at http://{args.host}:{args.port}", flush=True)
+    if security_config.auth_enabled:
+        mode = "public" if security_config.public_mode else "authenticated"
+        writes = "enabled" if security_config.allow_mutations else "disabled"
+        print(f"Dashboard security: {mode} mode; write actions {writes}.", flush=True)
+    else:
+        print("Dashboard security: local-only unauthenticated mode; write actions enabled.", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

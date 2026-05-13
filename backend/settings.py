@@ -12,6 +12,20 @@ LOCAL_DIR = PROJECT_ROOT / ".local"
 TOKEN_PATH = LOCAL_DIR / "x_tokens.json"
 
 
+def env_bool(name: str, *, default: bool = False) -> bool:
+    value = os.getenv(name)
+    if value is None or value.strip() == "":
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def env_optional_bool(name: str) -> bool | None:
+    value = os.getenv(name)
+    if value is None or value.strip() == "":
+        return None
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 @dataclass(frozen=True)
 class Settings:
     x_api_key: str
@@ -30,6 +44,10 @@ class Settings:
     alpha_vantage_api_key: str
     eodhd_api_key: str
     twelve_data_api_key: str
+    dashboard_auth_username: str
+    dashboard_auth_password: str
+    dashboard_public_mode: bool
+    dashboard_allow_mutations: bool | None
 
 
 def load_settings() -> Settings:
@@ -58,4 +76,8 @@ def load_settings() -> Settings:
         alpha_vantage_api_key=os.getenv("ALPHA_VANTAGE_API_KEY", "").strip(),
         eodhd_api_key=os.getenv("EODHD_API_KEY", "").strip(),
         twelve_data_api_key=os.getenv("TWELVE_DATA_API_KEY", "").strip(),
+        dashboard_auth_username=os.getenv("DASHBOARD_AUTH_USERNAME", "admin").strip() or "admin",
+        dashboard_auth_password=os.getenv("DASHBOARD_AUTH_PASSWORD", "").strip(),
+        dashboard_public_mode=env_bool("DASHBOARD_PUBLIC_MODE", default=False),
+        dashboard_allow_mutations=env_optional_bool("DASHBOARD_ALLOW_MUTATIONS"),
     )

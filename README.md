@@ -63,6 +63,19 @@ The local MVP stores data in SQLite at `.local/research_dashboard.db`. Keep this
 
    OpenFIGI can be used without a key at a lower rate limit. Polygon is the preferred free US/OTC historical reference source. EODHD is the preferred paid global/international EOD source. Alpaca is the preferred free US latest-price source using IEX-only data. Marketstack and Alpha Vantage are international/daily fallback options. CoinGecko works for mapped major crypto symbols without a key.
 
+   Optional dashboard security settings:
+
+   ```env
+   DASHBOARD_HOST=127.0.0.1
+   DASHBOARD_PORT=8000
+   DASHBOARD_PUBLIC_MODE=false
+   DASHBOARD_AUTH_USERNAME=admin
+   DASHBOARD_AUTH_PASSWORD=
+   DASHBOARD_ALLOW_MUTATIONS=
+   ```
+
+   Localhost mode can run without a password for private local use. Any public bind, such as `DASHBOARD_HOST=0.0.0.0`, requires `DASHBOARD_AUTH_PASSWORD`. Public/authenticated deployments are read-only by default unless `DASHBOARD_ALLOW_MUTATIONS=true` is explicitly set.
+
 4. Run OAuth login to save a local user token.
 
    ```bash
@@ -190,6 +203,18 @@ The access test resolves `@jrouldz` and `@aleabitoreddit`, fetches recent author
 
    The manager starts the dashboard, X poller, market-price worker, and thesis worker with PID files and logs under `.local/`.
    It also runs the asset-resolution worker so newly discovered cashtags are gradually mapped through OpenFIGI without manual intervention.
+
+   To expose the dashboard beyond localhost, set an auth password first:
+
+   ```env
+   DASHBOARD_HOST=0.0.0.0
+   DASHBOARD_PUBLIC_MODE=true
+   DASHBOARD_AUTH_USERNAME=admin
+   DASHBOARD_AUTH_PASSWORD=use-a-long-random-password
+   DASHBOARD_ALLOW_MUTATIONS=false
+   ```
+
+   The dashboard protects all HTML/API routes with HTTP Basic auth in public mode and sends browser security headers. Use HTTPS at the hosting/proxy layer; Basic auth credentials must not cross the public internet over plain HTTP.
 
    For a 24/7 Mac mini or OpenClaw handoff, run the lightweight supervisor:
 

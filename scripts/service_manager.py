@@ -42,6 +42,7 @@ class Service:
 
 def service_definitions() -> dict[str, Service]:
     python = sys.executable
+    dashboard_host = os.getenv("DASHBOARD_HOST", "127.0.0.1")
     dashboard_port = os.getenv("DASHBOARD_PORT", "8000")
     return {
         "dashboard_server": Service(
@@ -50,6 +51,8 @@ def service_definitions() -> dict[str, Service]:
             command=(
                 python,
                 "scripts/dashboard_server.py",
+                "--host",
+                dashboard_host,
                 "--port",
                 dashboard_port,
             ),
