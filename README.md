@@ -1,10 +1,61 @@
-# Financial Research Dashboard
+# X Research Intelligence Platform
 
-Local-first financial research dashboard for tracking selected X users, linking their posts/replies/quote posts to market assets, recording first-mention reference prices, and maintaining per-user asset theses.
+[![CI](https://github.com/m0camb0/X_Research/actions/workflows/ci.yml/badge.svg)](https://github.com/m0camb0/X_Research/actions/workflows/ci.yml)
 
-Start with Phase 0: verify official X API access before building the full dashboard.
+Local-first financial intelligence platform for tracking selected X users, linking their posts/replies/quote posts to market assets, recording first-mention reference prices, maintaining per-user asset theses, and screening untrusted social-media text for cyber/AI-security risks.
 
-The local MVP stores data in SQLite at `.local/research_dashboard.db`. Keep this local while subscription-only X access is being tested. A later migration to Postgres or Supabase is possible once the data/privacy model is settled.
+## Portfolio Summary
+
+X Research monitors high-signal X accounts, extracts asset mentions, links those mentions to market data, and maintains evolving per-user investment theses over time. It is designed as a private research-operations system rather than a public content mirror.
+
+It demonstrates:
+
+- API ingestion and OAuth/user-context workflows
+- local-first data architecture with SQLite
+- financial entity extraction from noisy social text
+- market data integration and first-mention reference-price tracking
+- thesis synthesis with an external-LLM handoff contract
+- prompt-injection and cyber-risk screening for untrusted research inputs
+- dashboard/API design, service supervision, and operational runbooks
+- security-conscious handling of credentials, OAuth tokens, logs, local data, and private research artifacts
+
+## Demo Mode
+
+Run the project without X or market-data API keys by loading synthetic demo data:
+
+```bash
+python scripts/load_demo_data.py --reset-demo-db
+python scripts/dashboard_server.py --port 8000
+```
+
+Open `http://127.0.0.1:8000`. Demo rows include finance, cyber-risk, and prompt-injection examples so the dashboard can be used for portfolio screenshots without exposing private X data.
+
+![Demo dashboard screenshot](docs/assets/dashboard-demo.png)
+
+## Architecture
+
+```text
+X API / demo data
+  -> ingestion workers
+  -> SQLite research database
+  -> asset extraction and asset resolution
+  -> market-data workers
+  -> thesis synthesis / external LLM handoff
+  -> cyber-risk and prompt-injection guardrails
+  -> local dashboard
+```
+
+See `docs/ARCHITECTURE.md` for a fuller system map.
+
+![Architecture diagram](docs/assets/architecture.svg)
+
+## Security Model
+
+- `.env`, `.local/`, databases, OAuth tokens, logs, PID files, and backups are ignored by git.
+- Localhost mode can run without a password for private local use.
+- Public binds require dashboard authentication.
+- Public/authenticated deployments are read-only by default unless mutations are explicitly enabled.
+- Treat the SQLite database as private research data; move it only as an encrypted/private artifact.
 
 ## Phase 0 Setup
 

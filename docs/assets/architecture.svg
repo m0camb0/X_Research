@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">X Research Architecture</title>
+  <desc id="desc">Architecture diagram for the X Research Intelligence Platform.</desc>
+  <rect width="1200" height="760" fill="#0f172a"/>
+  <style>
+    .box { fill: #111827; stroke: #38bdf8; stroke-width: 2; rx: 16; }
+    .accent { stroke: #a78bfa; }
+    .guard { stroke: #f59e0b; }
+    .text { fill: #e5e7eb; font-family: Inter, Arial, sans-serif; font-size: 22px; font-weight: 600; }
+    .small { fill: #cbd5e1; font-family: Inter, Arial, sans-serif; font-size: 16px; }
+    .arrow { stroke: #94a3b8; stroke-width: 3; fill: none; marker-end: url(#arrow); }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+
+  <text x="60" y="70" class="text" font-size="32">X Research Intelligence Platform</text>
+  <text x="60" y="100" class="small">Local-first financial research, market OSINT, and AI-security guardrails</text>
+
+  <rect x="60" y="155" width="230" height="90" class="box"/>
+  <text x="92" y="192" class="text">X API</text>
+  <text x="92" y="220" class="small">OAuth + timelines</text>
+
+  <rect x="60" y="290" width="230" height="90" class="box accent"/>
+  <text x="92" y="327" class="text">Demo Loader</text>
+  <text x="92" y="355" class="small">Synthetic safe data</text>
+
+  <rect x="390" y="225" width="250" height="110" class="box"/>
+  <text x="422" y="265" class="text">Ingestion Workers</text>
+  <text x="422" y="294" class="small">posts, replies, quotes</text>
+
+  <rect x="760" y="225" width="270" height="110" class="box"/>
+  <text x="792" y="265" class="text">SQLite Research DB</text>
+  <text x="792" y="294" class="small">local/private store</text>
+
+  <rect x="220" y="450" width="245" height="105" class="box"/>
+  <text x="252" y="490" class="text">Asset Extraction</text>
+  <text x="252" y="520" class="small">cashtags + context</text>
+
+  <rect x="525" y="450" width="245" height="105" class="box"/>
+  <text x="557" y="490" class="text">Market Data</text>
+  <text x="557" y="520" class="small">reference/current prices</text>
+
+  <rect x="830" y="450" width="285" height="105" class="box guard"/>
+  <text x="862" y="490" class="text">AI-Security Guardrails</text>
+  <text x="862" y="520" class="small">prompt injection + grounding</text>
+
+  <rect x="390" y="625" width="250" height="90" class="box accent"/>
+  <text x="422" y="662" class="text">Thesis Synthesis</text>
+  <text x="422" y="690" class="small">local or external LLM</text>
+
+  <rect x="760" y="625" width="270" height="90" class="box accent"/>
+  <text x="792" y="662" class="text">Dashboard UI</text>
+  <text x="792" y="690" class="small">private research view</text>
+
+  <path d="M290 200 C330 200 345 260 390 260" class="arrow"/>
+  <path d="M290 335 C330 335 345 300 390 300" class="arrow"/>
+  <path d="M640 280 L760 280" class="arrow"/>
+  <path d="M895 335 C895 390 350 390 350 450" class="arrow"/>
+  <path d="M465 505 L525 505" class="arrow"/>
+  <path d="M770 505 L830 505" class="arrow"/>
+  <path d="M970 555 C970 595 640 595 640 625" class="arrow"/>
+  <path d="M640 670 L760 670" class="arrow"/>
+</svg>

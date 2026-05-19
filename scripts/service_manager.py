@@ -249,11 +249,12 @@ def status_service(service: Service, heartbeats: dict[str, dict[str, object]]) -
     process_state = "running" if pid and pid_is_running(pid) else "stopped"
     heartbeat = heartbeats.get(service.heartbeat_name or "")
     if heartbeat:
+        error_suffix = f"; error={heartbeat['last_error']}" if heartbeat["last_error"] else ""
         return (
             f"{service.name}: {process_state}"
             f"{f' pid={pid}' if pid else ''}; heartbeat={heartbeat['status']}"
             f"; last={heartbeat['last_heartbeat_at'] or ''}"
-            f"{f'; error={heartbeat['last_error']}' if heartbeat['last_error'] else ''}"
+            f"{error_suffix}"
         )
     return f"{service.name}: {process_state}{f' pid={pid}' if pid else ''}"
 
